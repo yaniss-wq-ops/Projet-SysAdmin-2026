@@ -1,0 +1,85 @@
+# Administration de Systèmes Répartis : Infrastructure Hybride Automatisée
+
+**Module :** Administration de Systèmes Répartis
+**Sujet :** Déploiement Infrastructure as Code (IaC) hétérogène
+**Outils :** Vagrant, Ansible, Bash, PowerShell
+
+---
+
+## 1. Contexte et Objectifs
+Ce projet vise la refonte complète de l'infrastructure d'une PME en passant d'une gestion manuelle à une approche automatisée (*Infrastructure as Code*). L'objectif technique est de déployer un environnement hétérogène (Linux AlmaLinux et Windows Server) capable d'assurer des services Web et d'Annuaire, le tout piloté par un nœud de gestion centralisé.
+
+Les contraintes respectées incluent :
+* Le provisionnement automatisé des machines virtuelles (Vagrant).
+* La configuration et le déploiement applicatif sans intervention humaine (Ansible).
+* La mise en œuvre de politiques de sécurité (Hardening).
+* L'intégration d'un environnement mixte Linux/Windows.
+
+## 2. Architecture Technique
+L'infrastructure repose sur un réseau privé (`192.168.50.0/24`) isolant les flux de gestion et de service. Elle est composée de quatre nœuds virtuels :
+
+| Serveur | OS | Adresse IP | Rôle |
+| :--- | :--- | :--- | :--- |
+| **Admin** | Ubuntu 22.04 | `192.168.50.10` | **Nœud de Contrôle (Control Node)**<br>Héberge Ansible et les clés SSH. Point d'entrée de l'administration. |
+| **Node01** | AlmaLinux 9 | `192.168.50.20` | **Serveur Web & Applicatif**<br>Membre du cluster web. |
+| **Node02** | AlmaLinux 9 | `192.168.50.30` | **Serveur Web & Applicatif**<br>Membre du cluster web (Redondance). |
+| **WinSrv** | Windows 2019 | `192.168.50.40` | **Contrôleur de Domaine (AD DS)**<br>Gestionnaire d'identité et d'authentification. |
+
+## 3. Stratégie d'Automatisation (Playbooks)
+L'ensemble de la configuration est orchestré depuis le nœud **Admin**. Les tâches ont été segmentées par rôle pour garantir la maintenabilité du code.
+
+### A. Déploiement Web (`web.yml`)
+* Installation et configuration automatisée du serveur HTTP (Apache/httpd) sur les nœuds AlmaLinux.
+* Génération dynamique des pages d'index (`index.html`) utilisant les variables Ansible (`facts`) pour identifier chaque nœud.
+* Gestion de l'état des services (démarrage et activation au boot).
+
+### B. Sécurité et Durcissement (`security.yml` & `hardening.yml`)
+Application des règles de sécurité de niveau système et réseau (Missions 2 & 3) :
+* **Pare-feu (Firewalld) :** Configuration en liste blanche. Seuls les ports HTTP (80) et SSH (22) sont autorisés ; tout le reste est bloqué par défaut.
+* **SSH :** Désactivation de l'authentification `root` pour prévenir les attaques par force brute.
+* **Windows Hardening :** Désactivation du compte "Invité" (Guest) pour réduire la surface d'attaque.
+
+### C. Infrastructure Windows (`ad.yml`)
+Pilotage de Windows Server via le protocole WinRM (PowerShell Remoting) :
+* Installation des fonctionnalités *Active Directory Domain Services* (AD DS).
+* Promotion automatique du serveur en Contrôleur de Domaine.
+* Création et configuration du domaine racine `lab.local`.
+
+### D. Supervision (`monitor.yml`)
+* Déploiement automatisé de l'Agent Zabbix sur les serveurs Linux via les dépôts officiels, préparant l'infrastructure à la remontée de métriques vers un serveur de supervision central.
+
+## 4. Guide d'Installation et d'Utilisation
+
+### Prérequis
+* Hôte physique disposant de 8 Go de RAM minimum.
+* Hyperviseur : VMware Workstation/Desktop (ou VirtualBox).
+* Outils : Vagrant (HashiCorp).
+
+### Déploiement
+1.  **Initialisation de l'environnement :**
+    À la racine du projet, exécuter la commande suivante pour provisionner les VMs :
+    ```bash
+    vagrant up
+    ```
+
+2.  **Connexion au nœud de pilotage :**
+    ```bash
+    vagrant ssh admin
+    ```
+
+3.  **Lancement de la configuration Ansible :**
+    Se placer dans le répertoire de travail et exécuter les playbooks :
+    ```bash
+    cd ansible
+    ansible-playbook -i hosts.ini web.yml security.yml ad.yml monitor.yml
+    ```
+
+## 5. Validation et Résultats
+L'infrastructure est opérationnelle et vérifiée selon les critères suivants :
+* **Intégrité des déploiements :** Tous les playbooks s'exécutent avec un statut `failed=0` et `changed=X`.
+* **Service Web :** Les serveurs Node01 et Node02 répondent aux requêtes HTTP (Code 200 OK) avec un contenu personnalisé.
+* **Active Directory :** Le serveur WinSrv a redémarré et les services de domaine `lab.local` sont actifs.
+* **Sécurité :** Les connexions sur les ports non autorisés sont rejetées par le pare-feu.
+
+---
+*Projet réalisé dans le cadre du cursus Ingénierie Système & Réseau.*

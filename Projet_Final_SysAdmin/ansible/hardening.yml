@@ -1,0 +1,19 @@
+- hosts: web_cluster
+  become: true
+  tasks:
+    - name: Desactiver SSH Root Login
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^PermitRootLogin'
+        line: 'PermitRootLogin no'
+      notify: restart_ssh
+  handlers:
+    - name: restart_ssh
+      service: name=sshd state=restarted
+
+- hosts: windows
+  tasks:
+    - name: Desactiver compte Invite
+      win_user:
+        name: Guest
+        account_disabled: yes

@@ -1,0 +1,18 @@
+- hosts: web_cluster
+  become: true
+  tasks:
+    - name: Installer Apache (httpd)
+      dnf:
+        name: httpd
+        state: present
+
+    - name: Démarrer et activer le service
+      service:
+        name: httpd
+        state: started
+        enabled: yes
+
+    - name: Créer une page d'accueil personnalisée
+      copy:
+        content: "<h1>Site Web hebergé sur {{ ansible_hostname }} 🚀</h1>"
+        dest: /var/www/html/index.html

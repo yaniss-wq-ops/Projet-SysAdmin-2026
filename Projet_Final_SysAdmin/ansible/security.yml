@@ -1,0 +1,20 @@
+- hosts: web_cluster
+  become: true
+  tasks:
+    - name: Installer le Pare-Feu
+      dnf:
+        name: firewalld
+        state: present
+
+    - name: Démarrer le Pare-Feu
+      service:
+        name: firewalld
+        state: started
+        enabled: yes
+
+    - name: Ouvrir le port HTTP
+      firewalld:
+        service: http
+        permanent: yes
+        state: enabled
+        immediate: yes
